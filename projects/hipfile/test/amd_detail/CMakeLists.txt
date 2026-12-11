@@ -81,9 +81,15 @@ hipfile_add_test_executable(
 
 target_link_libraries(state_mt PRIVATE Threads::Threads)
 
+# TEMPORARY, for debugging a hang in CI: interrupt a stress test that is still
+# running after ten minutes. gdb then prints every thread's stack, which is lost
+# when ctest or the CI runner kills the test instead. The test fails with exit
+# status 124. Without a hang, the test's own exit status passes through.
+set(_hipfile_stress_watchdog timeout --signal=INT --kill-after=120 600)
+
 add_test(
     NAME state_mt_test
-    COMMAND gdb --batch --quiet -ex run -ex "thread apply all bt full" --return-child-result --args $<TARGET_FILE:state_mt>
+    COMMAND ${_hipfile_stress_watchdog} gdb --batch --quiet -ex run -ex "thread apply all bt full" --return-child-result --args $<TARGET_FILE:state_mt>
 )
 set_tests_properties(state_mt_test PROPERTIES LABELS "stress;internal")
 
@@ -98,7 +104,7 @@ target_link_libraries(batch_mt PRIVATE Threads::Threads)
 
 add_test(
     NAME batch_mt_test
-    COMMAND gdb --batch --quiet -ex run -ex "thread apply all bt full" --return-child-result --args $<TARGET_FILE:batch_mt>
+    COMMAND ${_hipfile_stress_watchdog} gdb --batch --quiet -ex run -ex "thread apply all bt full" --return-child-result --args $<TARGET_FILE:batch_mt>
 )
 set_tests_properties(batch_mt_test PROPERTIES LABELS "stress;internal")
 
@@ -140,13 +146,13 @@ endif()
 # hipfileread-cpu-visibility still gets a backtrace
 add_test(
     NAME hipfileread_cpu_visibility_fastpath_test
-    COMMAND gdb --batch --quiet -ex run -ex "thread apply all bt full" --return-child-result
+    COMMAND ${_hipfile_stress_watchdog} gdb --batch --quiet -ex run -ex "thread apply all bt full" --return-child-result
             --args $<TARGET_FILE:hipfile-fastpath-gate> ${_hipfile_fastpath_gate_args} ${HIPFILE_CAPABLE_DIR}
             -- $<TARGET_FILE:hipfileread-cpu-visibility> ${_hipfileread_cpu_visibility_args}
 )
 add_test(
     NAME hipfileread_cpu_visibility_fallback_test
-    COMMAND gdb --batch --quiet -ex run -ex "thread apply all bt full" --return-child-result
+    COMMAND ${_hipfile_stress_watchdog} gdb --batch --quiet -ex run -ex "thread apply all bt full" --return-child-result
             --args $<TARGET_FILE:hipfileread-cpu-visibility> ${_hipfileread_cpu_visibility_args}
 )
 set_tests_properties(
@@ -178,6 +184,6 @@ target_link_libraries(async_mt PRIVATE Threads::Threads)
 
 add_test(
     NAME async_mt_test
-    COMMAND gdb --batch --quiet -ex run -ex "thread apply all bt full" --return-child-result --args $<TARGET_FILE:async_mt>
+    COMMAND ${_hipfile_stress_watchdog} gdb --batch --quiet -ex run -ex "thread apply all bt full" --return-child-result --args $<TARGET_FILE:async_mt>
 )
 set_tests_properties(async_mt_test PROPERTIES LABELS "stress;internal")
